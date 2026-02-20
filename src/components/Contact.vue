@@ -89,6 +89,8 @@ const submitForm = async () => {
     } catch (err) {
         console.log(err);
         notyf.error('Failed to send message. Try again.');
+    } finally {
+        isLoading.value = false;
     }
 };
 </script>
