@@ -32,7 +32,14 @@
                         </div>
 
                         <button type="submit" class="submit-btn pl-5 pr-5" :disabled="isLoading">{{ isLoading ?
-                            'Sending...' : 'Submit'}}</button>
+                            'Sending...' : 'Submit' }}</button>
+
+                        <!-- recaptcha checkbox -->
+                        <div class="d-flex justify-content-end mt-2">
+                            <div ref="recaptchaContainer">
+
+                            </div>
+                        </div>
                     </div>
                 </form>
 
@@ -43,7 +50,7 @@
 
 
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted, onBeforeMount } from 'vue';
 import { Notyf } from 'notyf';
 import 'notyf/notyf.min.css';
 
@@ -58,6 +65,14 @@ const message = ref('');
 const isLoading = ref(false);
 
 const submitForm = async () => {
+
+    // checks recaptcha token is present
+    // returns error when not verified
+    if (!recaptchaToken.value) {
+        notyf.error('Verify that you are not a robot.');
+        return;
+    }
+
     isLoading.value = true;
 
     try {
@@ -91,6 +106,67 @@ const submitForm = async () => {
         notyf.error('Failed to send message. Try again.');
     } finally {
         isLoading.value = false;
+
+        // reset captcha if submitted/error
+        resetRecaptcha();
     }
 };
+
+const SITE_KEY = '6LfNsHEsAAAAAKcrwYmzPknw32gMIO51GijeFARc'
+
+const recaptchaContainer = ref(null);
+const recaptchaWidgetId = ref(null);
+const recaptchaToken = ref('');
+
+// if successfully verified, token will be stored in recaptchaToken state variable
+function onRecaptchaSuccess(token) {
+  recaptchaToken.value = token;
+}
+
+
+// if captcha expired or invalid
+function onRecaptchaExpired() {
+  recaptchaToken.value = '';
+}
+
+
+// renders recaptcha component in our app
+function renderRecaptcha() {
+  if (!window.grecaptcha) {
+    console.error('reCAPTCHA not loaded');
+    return;
+  }
+
+  recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
+    sitekey: SITE_KEY,
+    size: 'normal', // or 'compact'
+    callback: onRecaptchaSuccess,
+    'expired-callback': onRecaptchaExpired,
+  });
+}
+
+
+// reset recaptcha if success/error
+function resetRecaptcha() {
+  if (recaptchaWidgetId.value !== null) {
+    window.grecaptcha.reset(recaptchaWidgetId.value);
+    recaptchaToken.value = '';
+  }
+}
+
+
+onMounted(() => {
+    const interval = setInterval(() => {
+       if(window.grecaptcha && window.grecaptcha.render){
+        renderRecaptcha();
+        clearInterval(interval);
+       } 
+    }, 100);
+
+    onBeforeMount(() => {
+        clearInterval(interval);
+    })
+})
+
+
 </script>
